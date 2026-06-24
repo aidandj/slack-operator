@@ -181,6 +181,20 @@ func (s *SlackService) GetUsersInChannel(channelID string) ([]string, error) {
 func (s *SlackService) InviteUsers(channelID string, userEmails []string) []error {
 	log := s.log.WithValues("channelID", channelID)
 
+	// Self-join before invite: conversations.invite requires the caller to be
+	// a member. Bots are auto-joined on conversations.create, but when the
+	// operator adopts a pre-existing channel it needs to join explicitly.
+	// Private channels can't be self-joined and return
+	// method_not_supported_for_channel_type — swallow and let the invite fail
+	// loudly if the bot truly isn't a member.
+	if _, _, _, err := s.api.JoinConversation(channelID); err != nil {
+		msg := err.Error()
+		if msg != "already_in_channel" && msg != "method_not_supported_for_channel_type" {
+			log.Error(err, "Error joining channel before invite")
+			return []error{err}
+		}
+	}
+
 	var errorlist []error
 
 	for _, email := range userEmails {

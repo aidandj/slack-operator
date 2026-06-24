@@ -1,5 +1,5 @@
 apiVersion: v2
-name: slack-operator
+name: slack-operator-v2
 description: Helm Chart for slack-operator
 
 type: application
@@ -8,10 +8,10 @@ sources:
   - https://github.com/stakater/slack-operator
 
 # Helm chart Version
-version:  0.0.31
+version:  0.0.2
 
 # Application version to be deployed
-appVersion:  0.0.31
+appVersion:  0.0.2
 
 keywords:
   - stakater

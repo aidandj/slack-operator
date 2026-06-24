@@ -8,6 +8,35 @@ Kubernetes operator for Slack
 make docker-push IMG=ghcr.io/artificialinc/slack-operator:0.0.32-b13
 ```
 
+## Helm chart (v2, OCI)
+
+The chart is published as an OCI artifact to GitHub Container Registry:
+
+```
+oci://ghcr.io/aidandj/charts/slack-operator-v2:0.0.1
+```
+
+Pull it:
+
+```bash
+helm pull oci://ghcr.io/aidandj/charts/slack-operator-v2 --version 0.0.1
+```
+
+Install directly from OCI:
+
+```bash
+helm install slack-operator oci://ghcr.io/aidandj/charts/slack-operator-v2 --version 0.0.1
+```
+
+To publish a new version, bump `version`/`appVersion` in `charts/slack-operator/Chart.yaml`, then:
+
+```bash
+helm package charts/slack-operator
+helm push slack-operator-v2-<version>.tgz oci://ghcr.io/aidandj/charts
+```
+
+Pushing requires being logged in to the registry (`helm registry login ghcr.io`) with a token that has `write:packages` scope.
+
 ## About
 
 Slack operator is used to automate the process of setting up a Slack channel for alertmanager in a k8s native way. By using CRDs it lets you:
