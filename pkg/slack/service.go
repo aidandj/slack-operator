@@ -300,12 +300,15 @@ func (s *SlackService) IsChannelUpdated(channel *slackv1alpha1.Channel) (bool, e
 	}
 
 	if html.UnescapeString(existingChannel.Name) != name {
+		log.V(1).Info("Channel needs update: name mismatch", "have", existingChannel.Name, "want", name)
 		return true, nil
 	}
 	if html.UnescapeString(existingChannel.Topic.Value) != topic {
+		log.V(1).Info("Channel needs update: topic mismatch", "have", existingChannel.Topic.Value, "want", topic)
 		return true, nil
 	}
 	if html.UnescapeString(existingChannel.Purpose.Value) != description {
+		log.V(1).Info("Channel needs update: description mismatch", "have", existingChannel.Purpose.Value, "want", description)
 		return true, nil
 	}
 
@@ -315,8 +318,19 @@ func (s *SlackService) IsChannelUpdated(channel *slackv1alpha1.Channel) (bool, e
 		return false, err
 	}
 
-	// Checking if the user is added
+	invitedSet := make(map[string]struct{}, len(channel.Status.InvitedUsers))
+	for _, e := range channel.Status.InvitedUsers {
+		invitedSet[e] = struct{}{}
+	}
+
+	// Checking if the user is added. A user already in status.invitedUsers
+	// has been invited once and is allowed to have left the channel — don't
+	// treat their absence as drift, which would trigger a re-invite loop.
 	for _, email := range userEmails {
+		if _, alreadyInvited := invitedSet[email]; alreadyInvited {
+			continue
+		}
+
 		user, err := s.api.GetUserByEmail(email)
 		if err != nil {
 			log.Error(err, fmt.Sprintf("Error fetching user by Email %s", email))
@@ -332,6 +346,7 @@ func (s *SlackService) IsChannelUpdated(channel *slackv1alpha1.Channel) (bool, e
 		}
 
 		if !found {
+			log.V(1).Info("Channel needs update: spec user not in channel and not in invitedUsers", "email", email)
 			return true, nil
 		}
 	}
