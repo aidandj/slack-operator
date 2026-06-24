@@ -21,7 +21,7 @@ type Service interface {
 	SetTopic(string, string) (*slack.Channel, error)
 	RenameChannel(string, string) (*slack.Channel, error)
 	ArchiveChannel(string) error
-	InviteUsers(string, []string) []error
+	InviteUsers(channelID string, userEmails []string, alreadyInvited []string) ([]string, []error)
 	RemoveUsers(string, []string) error
 	GetChannel(string) (*slack.Channel, error)
 	GetUsersInChannel(channelID string) ([]string, error)
@@ -177,8 +177,12 @@ func (s *SlackService) GetUsersInChannel(channelID string) ([]string, error) {
 	return userIDs, err
 }
 
-// InviteUsers invites users to the slack channel
-func (s *SlackService) InviteUsers(channelID string, userEmails []string) []error {
+// InviteUsers invites users to the slack channel, skipping any email already
+// in alreadyInvited (one-shot semantics: a user who leaves the channel is not
+// re-invited). Returns the list of emails newly invited this call (including
+// already_in_channel responses, since that still means "is a member") and any
+// errors encountered.
+func (s *SlackService) InviteUsers(channelID string, userEmails []string, alreadyInvited []string) ([]string, []error) {
 	log := s.log.WithValues("channelID", channelID)
 
 	// Self-join before invite: conversations.invite requires the caller to be
@@ -191,15 +195,24 @@ func (s *SlackService) InviteUsers(channelID string, userEmails []string) []erro
 		msg := err.Error()
 		if msg != "already_in_channel" && msg != "method_not_supported_for_channel_type" {
 			log.Error(err, "Error joining channel before invite")
-			return []error{err}
+			return nil, []error{err}
 		}
 	}
 
+	invitedSet := make(map[string]struct{}, len(alreadyInvited))
+	for _, e := range alreadyInvited {
+		invitedSet[e] = struct{}{}
+	}
+
 	var errorlist []error
+	var newlyInvited []string
 
 	for _, email := range userEmails {
-		user, err := s.api.GetUserByEmail(email)
+		if _, done := invitedSet[email]; done {
+			continue
+		}
 
+		user, err := s.api.GetUserByEmail(email)
 		if err != nil {
 			errorlist = append(errorlist, fmt.Errorf(fmt.Sprintf("Error fetching user by Email %s", email)))
 			continue
@@ -211,10 +224,13 @@ func (s *SlackService) InviteUsers(channelID string, userEmails []string) []erro
 		if err != nil && err.Error() != "already_in_channel" {
 			log.Error(err, "Error Inviting user to channel", "userID", user.ID)
 			errorlist = append(errorlist, err)
+			continue
 		}
+
+		newlyInvited = append(newlyInvited, email)
 	}
 
-	return errorlist
+	return newlyInvited, errorlist
 }
 
 // RemoveUsers remove users from the slack channel

@@ -191,7 +191,15 @@ func (r *ChannelReconciler) updateSlackChannel(ctx context.Context, channel *sla
 		return reconcilerUtil.ManageError(r.Client, channel, err, false)
 	}
 
-	errorlist := r.SlackService.InviteUsers(channelID, users)
+	newlyInvited, errorlist := r.SlackService.InviteUsers(channelID, users, channel.Status.InvitedUsers)
+	if len(newlyInvited) > 0 {
+		channelPatchBase := client.MergeFrom(channel.DeepCopy())
+		channel.Status.InvitedUsers = append(channel.Status.InvitedUsers, newlyInvited...)
+		if patchErr := r.Status().Patch(ctx, channel, channelPatchBase); patchErr != nil {
+			log.Error(patchErr, "Failed to persist invitedUsers status")
+			return reconcilerUtil.ManageError(r.Client, channel, patchErr, true)
+		}
+	}
 	if len(errorlist) > 0 {
 		log.Error(err, "Error inviting users to channel")
 		return pkgutil.ManageError(ctx, r.Client, channel, pkgutil.MapErrorListToError(errorlist))

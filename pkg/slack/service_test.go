@@ -79,14 +79,23 @@ func TestSlackService_ArchiveChannel_shouldThrowError_whenChannelNotFound(t *tes
 
 func TestSlackService_InviteUsers_shouldSendUserInvites_whenUserExists(t *testing.T) {
 	s := NewMockService(log)
-	errs := s.InviteUsers(mock.PublicConversationID, []string{mock.ExistingUserEmail})
+	newlyInvited, errs := s.InviteUsers(mock.PublicConversationID, []string{mock.ExistingUserEmail}, nil)
 	assert.Equal(t, 0, len(errs))
+	assert.Equal(t, []string{mock.ExistingUserEmail}, newlyInvited)
 }
 
 func TestSlackService_InviteUsers_shouldThowError_whenUserDoesNotExists(t *testing.T) {
 	s := NewMockService(log)
 	emailList := []string{"spengler@ghostbusters.example.com"}
-	errs := s.InviteUsers(mock.PublicConversationID, emailList)
+	newlyInvited, errs := s.InviteUsers(mock.PublicConversationID, emailList, nil)
 	assert.Equal(t, 1, len(errs))
 	assert.EqualError(t, errs[0], fmt.Sprintf("Error fetching user by Email %s", emailList[0]))
+	assert.Empty(t, newlyInvited)
+}
+
+func TestSlackService_InviteUsers_shouldSkipAlreadyInvited(t *testing.T) {
+	s := NewMockService(log)
+	newlyInvited, errs := s.InviteUsers(mock.PublicConversationID, []string{mock.ExistingUserEmail}, []string{mock.ExistingUserEmail})
+	assert.Equal(t, 0, len(errs))
+	assert.Empty(t, newlyInvited)
 }

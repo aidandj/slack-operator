@@ -140,6 +140,13 @@ spec:
               id:
                 description: ID of the slack channel
                 type: string
+              invitedUsers:
+                description: Emails of users the operator has successfully invited.
+                  Skipped on subsequent reconciles so users who leave the channel
+                  are not re-invited.
+                items:
+                  type: string
+                type: array
             required:
             - id
             type: object

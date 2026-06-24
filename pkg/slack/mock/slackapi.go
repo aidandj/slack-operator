@@ -37,6 +37,9 @@ func InitSlackTestServer() *slacktest.Server {
 			c.Handle("/conversations.invite", inviteConversationHandler)
 		},
 		func(c slacktest.Customize) {
+			c.Handle("/conversations.join", joinConversationHandler)
+		},
+		func(c slacktest.Customize) {
 			c.Handle("/users.lookupByEmail", usersLookupByEmailHandler)
 		},
 		func(c slacktest.Customize) {
@@ -117,6 +120,11 @@ func archiveConversationHandler(w http.ResponseWriter, r *http.Request) {
 
 // handle conversations.invite
 func inviteConversationHandler(w http.ResponseWriter, r *http.Request) {
+	_, _ = w.Write([]byte(inviteConversationJSON))
+}
+
+// handle conversations.join
+func joinConversationHandler(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(inviteConversationJSON))
 }
 

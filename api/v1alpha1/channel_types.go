@@ -57,6 +57,12 @@ type ChannelStatus struct {
 	// ID of the slack channel
 	ID string `json:"id"`
 
+	// Emails of users the operator has successfully invited. Used to make
+	// invites one-shot: users that have left the channel are NOT re-invited
+	// on subsequent reconciles. To re-invite, remove the email from this list
+	// (or edit spec.users in a way that drops + re-adds it).
+	InvitedUsers []string `json:"invitedUsers,omitempty"`
+
 	// Status conditions
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
